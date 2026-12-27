@@ -1,0 +1,11 @@
+{
+  "name": "thali-qr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "होटल और रेस्टोरेंट के लिए QR मेन्यू, ऑर्डर और किचन ऐप",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "dev": "node dev.js", "test": "node --test test/app.test.js" },
+  "dependencies": { "express": "^5.3.0", "pg": "^8.23.1", "qrcode": "^1.5.4" },
+  "devDependencies": { "@electric-sql/pglite": "^0.6.4" }
+}
