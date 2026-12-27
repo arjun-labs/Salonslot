@@ -229,7 +229,7 @@ function createApp(db, env = {}) {
   });
   app.delete('/api/chefs/:id', owner, async (q, s) => { found(await one("DELETE FROM users WHERE id=$1 AND hotel_id=$2 AND role='chef' RETURNING id", [idOf(q.params.id), q.h])); s.json({ ok: true }); });
 
-  /* ---------- ग्राहक: सिर्फ मेन्यू और ऑर्डर ---------- */
+  /* ---------- मेहमान: सिर्फ मेन्यू और ऑर्डर ---------- */
   const tableOf = async tok => {
     const t = await one('SELECT t.no,t.hotel_id,h.name,h.tagline,coalesce(h.active_until>now(),false) AS active FROM dining_tables t JOIN hotels h ON h.id=t.hotel_id WHERE t.token=$1', [String(tok)]);
     if (!t) throw fail(404, 'यह QR अब मान्य नहीं है। होटल के स्टाफ से पूछिए।');
@@ -255,7 +255,7 @@ function createApp(db, env = {}) {
     const gone = rows.find(r => !r.available);
     if (gone) throw fail(409, gone.name + ' अभी खत्म है। उसे हटाकर ऑर्डर दीजिए।');
     if (rows.length !== want.size) throw fail(409, 'मेन्यू बदल गया है। पेज दोबारा खोलिए।');
-    /* रेट हमेशा डेटाबेस से, ग्राहक के फोन से नहीं */
+    /* रेट हमेशा डेटाबेस से, मेहमान के फोन से नहीं */
     const lines = rows.map(r => ({ name: r.name, price: r.price, qty: want.get(r.id) }));
     const total = lines.reduce((a, l) => a + l.price * l.qty, 0);
     const o = await db.tx(async d => {
@@ -294,9 +294,9 @@ function createApp(db, env = {}) {
 
   /* ---------- रिचार्ज ---------- */
   app.get('/api/recharge', owner, async (q, s) => {
-    const upi = env.UPI_ID ? `upi://pay?pa=${encodeURIComponent(env.UPI_ID)}&pn=${encodeURIComponent(env.UPI_NAME || APP)}&am=${PRICE}&cu=INR&tn=${encodeURIComponent('Hotel ' + q.h)}` : null;
+    const upi = env.UPI_ID ? `upi://pay?pa=${encodeURIComponent(env.UPI_ID)}&pn=${encodeURIComponent(env.UPI_NAME || APP)}${env.UPI_FIXED_AMOUNT === '1' ? '&am=' + PRICE : ''}&cu=INR&tn=${encodeURIComponent('Hotel ' + q.h)}` : null;
     s.json({
-      price: PRICE, razorpay: !!RZP, upi, upi_id: env.UPI_ID || null, qr: upi && await QRCode.toDataURL(upi, { margin: 3, width: 480 }), support: env.SUPPORT_PHONE || null,
+      price: PRICE, razorpay: !!RZP, upi, upi_fixed: env.UPI_FIXED_AMOUNT === '1', upi_id: env.UPI_ID || null, qr: upi && await QRCode.toDataURL(upi, { margin: 3, width: 480 }), support: env.SUPPORT_PHONE || null,
       history: await all("SELECT id,method,ref,amount,status,created_at FROM payments WHERE hotel_id=$1 AND status<>'created' ORDER BY id DESC LIMIT 24", [q.h])
     });
   });

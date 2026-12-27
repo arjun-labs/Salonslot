@@ -2,7 +2,7 @@
 {
   const su = location.pathname === '/signup';
   $('title').textContent = su ? 'अपना होटल जोड़ें' : 'लॉगिन';
-  $('sub').textContent = su ? 'मेन्यू और QR अभी बना सकते हैं। ग्राहक के ऑर्डर रिचार्ज के बाद चालू होंगे।' : 'मालिक और रसोइया, दोनों यहीं से लॉगिन करें।';
+  $('sub').textContent = su ? 'मेन्यू और QR अभी बना सकते हैं। मेहमान के ऑर्डर रिचार्ज के बाद चालू होंगे।' : 'मालिक और रसोइया, दोनों यहीं से लॉगिन करें।';
   $('extra').hidden = !su; $('hotel').required = $('name').required = su;
   $('password').autocomplete = su ? 'new-password' : 'current-password';
   $('go').textContent = su ? 'खाता बनाएँ' : 'लॉगिन करें';
