@@ -4,6 +4,7 @@ databases:
     region: singapore
     databaseName: thali_qr
     postgresMajorVersion: "16"
+    ipAllowList: []
 
 services:
   - type: web
