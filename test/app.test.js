@@ -110,3 +110,7 @@ test('डेमो होटल: हमेशा चालू, ऑर्डर �
   assert.ok(!(await adm('GET', '/api/admin')).b.hotels.some(h => h.name.includes('डेमो')));
   await setup(db, env); assert.equal((await d('GET', '/api/me')).s, 200, 'दोबारा चालू होने पर डेमो बना रहे');
 });
+test('डेमो के रिचार्ज पेज पर असली UPI ID नहीं', async () => {
+  const d = client(); await d('POST', '/api/demo-login', { as: 'owner' });
+  const r = (await d('GET', '/api/recharge')).b; assert.equal(r.upi, null); assert.equal(r.upi_id, undefined); assert.equal(r.demo, true);
+});

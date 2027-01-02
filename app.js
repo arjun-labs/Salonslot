@@ -299,6 +299,8 @@ function createApp(db, env = {}) {
 
   /* ---------- रिचार्ज ---------- */
   app.get('/api/recharge', owner, async (q, s) => {
+    /* डेमो में अपनी असली UPI ID नहीं दिखानी */
+    if ((await one('SELECT demo FROM hotels WHERE id=$1', [q.h])).demo) return s.json({ price: PRICE, razorpay: false, upi: null, demo: true, support: null, history: [] });
     const upi = env.UPI_ID ? `upi://pay?pa=${encodeURIComponent(env.UPI_ID)}&pn=${encodeURIComponent(env.UPI_NAME || APP)}${env.UPI_FIXED_AMOUNT === '1' ? '&am=' + PRICE : ''}&cu=INR&tn=${encodeURIComponent('Hotel ' + q.h)}` : null;
     s.json({
       price: PRICE, razorpay: !!RZP, upi, upi_fixed: env.UPI_FIXED_AMOUNT === '1', upi_id: env.UPI_ID || null, qr: upi && await QRCode.toDataURL(upi, { margin: 3, width: 480 }), support: env.SUPPORT_PHONE || null,

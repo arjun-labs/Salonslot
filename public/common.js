@@ -15,11 +15,11 @@ async function api(method, url, body) {
 }
 /* बटन का काम चलते समय दोबारा न दबे, और गलती साफ दिखे */
 const run = async (btn, fn) => { if (btn) btn.disabled = true; try { return await fn(); } catch (e) { toast(e.message); } finally { if (btn) btn.disabled = false; } };
-const pic = i => `<img class="pic" alt="" loading="lazy" src="${i.photo_v ? `/photo/${+i.id}?v=${+i.photo_v}` : '/dish.svg'}">`;
+const pic = i => i.photo_v ? `<img class="pic" alt="" loading="lazy" src="/photo/${+i.id}?v=${+i.photo_v}">` : '<div class="pic ph" aria-hidden="true"></div>';
 const vegMark = i => `<span class="veg ${i.veg ? '' : 'non'}" role="img" aria-label="${i.veg ? 'शाकाहारी' : 'मांसाहारी'}"></span>`;
 const groups = items => { const m = new Map(); for (const i of items) m.has(i.category) ? m.get(i.category).push(i) : m.set(i.category, [i]); return [...m]; };
-const day = d => new Date(d).toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-const clock = d => new Date(d).toLocaleTimeString('hi-IN', { hour: 'numeric', minute: '2-digit' });
+const day = d => new Date(d).toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const clock = d => new Date(d).toLocaleTimeString('hi-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 document.addEventListener('click', e => { if (e.target.closest('[data-close]')) e.target.closest('dialog').close(); });
 const ICON = {
   orders: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
