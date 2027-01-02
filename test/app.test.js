@@ -95,3 +95,18 @@ test('दूसरी साइट से आई request और गलत पा
   let last; for (let i = 0; i < 11; i++) last = await guest('POST', '/api/login', { phone: '9876543211', password: 'galat' + i });
   assert.equal(last.s, 429);
 });
+test('डेमो होटल: हमेशा चालू, ऑर्डर चले, नुकसान वाले काम बंद', async () => {
+  const d = client();
+  const r = await fetch(base + '/demo', { redirect: 'manual' }); assert.equal(r.status, 302);
+  const tok = r.headers.get('location').split('/t/')[1];
+  const m = (await d('GET', '/api/t/' + tok)).b; assert.equal(m.active, true); assert.equal(m.table, 1); assert.ok(m.items.length > 10);
+  assert.equal((await d('POST', `/api/t/${tok}/order`, { key: 'demo-key-0000001', items: [{ id: m.items[0].id, qty: 2 }] })).b.total, m.items[0].price * 2);
+  assert.equal((await d('POST', '/api/demo-login', { as: 'owner' })).b.role, 'owner');
+  const me = (await d('GET', '/api/me')).b; assert.equal(me.hotel.demo, true);
+  assert.equal((await d('GET', '/api/orders')).b.orders.length, 1);
+  for (const [mt, p, b] of [['POST', '/api/password', { old: 'x', password: 'yyyyyy' }], ['POST', '/api/chefs', { name: 'a', phone: '9811111111', password: 'abcdef' }], ['POST', '/api/recharge/upi', { utr: '999999999999' }], ['PUT', '/api/hotel', { name: 'x' }], ['PUT', '/api/tables', { count: 1 }]]) assert.equal((await d(mt, p, b)).s, 403, p);
+  assert.equal((await d('POST', '/api/demo-login', { as: 'chef' })).b.role, 'chef');
+  assert.equal((await d('GET', '/api/menu')).s, 403);
+  assert.ok(!(await adm('GET', '/api/admin')).b.hotels.some(h => h.name.includes('डेमो')));
+  await setup(db, env); assert.equal((await d('GET', '/api/me')).s, 200, 'दोबारा चालू होने पर डेमो बना रहे');
+});

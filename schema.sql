@@ -24,3 +24,4 @@ CREATE TABLE IF NOT EXISTS payments(
   method TEXT NOT NULL, ref TEXT NOT NULL UNIQUE, amount INT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('created','pending','paid','rejected')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(), paid_at TIMESTAMPTZ);
+ALTER TABLE hotels ADD COLUMN IF NOT EXISTS demo BOOLEAN NOT NULL DEFAULT false;

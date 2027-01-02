@@ -118,6 +118,11 @@ function createApp(db, env = {}) {
     q.user = u; q.h = u.hotel_id; next();
   };
   const owner = need('owner'), staff = need('owner', 'chef'), admin = need('admin');
+  /* डेमो होटल में वे काम बंद जो दूसरों का नुकसान कर सकते हैं */
+  const noDemo = async (q, s, next) => {
+    if (q.h && (await one('SELECT demo FROM hotels WHERE id=$1', [q.h]))?.demo) throw fail(403, 'डेमो में यह बंद है। अपना होटल जोड़कर आज़माइए।');
+    next();
+  };
   const dupPhone = e => { throw e.code === '23505' ? fail(409, 'इस नंबर से अकाउंट पहले से बना है') : e; };
 
   /* ---------- लॉगिन ---------- */
@@ -146,7 +151,7 @@ function createApp(db, env = {}) {
     if (sid) await db.query('DELETE FROM sessions WHERE hash=$1', [sha(sid)]);
     s.clearCookie('sid'); s.json({ ok: true });
   });
-  app.post('/api/password', need('owner', 'chef', 'admin'), async (q, s) => {
+  app.post('/api/password', need('owner', 'chef', 'admin'), noDemo, async (q, s) => {
     limit('pw' + q.user.id, 10, 900e3);
     const u = await one('SELECT pass FROM users WHERE id=$1', [q.user.id]);
     if (!(await checkPass(q.body.old ?? '', u.pass))) throw fail(400, 'पुराना पासवर्ड गलत है');
@@ -156,11 +161,11 @@ function createApp(db, env = {}) {
   });
   app.get('/api/me', need('owner', 'chef', 'admin'), async (q, s) => {
     const { id, role, name } = q.user;
-    const hotel = q.h ? await one('SELECT id,name,tagline,chef_wa,active_until,coalesce(active_until>now(),false) AS active FROM hotels WHERE id=$1', [q.h]) : null;
+    const hotel = q.h ? await one('SELECT id,name,tagline,chef_wa,active_until,demo,coalesce(active_until>now(),false) AS active FROM hotels WHERE id=$1', [q.h]) : null;
     if (role === 'chef') { delete hotel.chef_wa; delete hotel.active_until; }
     s.json({ id, role, name, hotel, price: PRICE });
   });
-  app.put('/api/hotel', owner, async (q, s) => {
+  app.put('/api/hotel', owner, noDemo, async (q, s) => {
     const wa = digits(q.body.chef_wa) ? phoneOf(q.body.chef_wa) : '';
     await db.query('UPDATE hotels SET name=$1,tagline=$2,chef_wa=$3 WHERE id=$4', [text(q.body.name, 60, 'होटल का नाम'), text(q.body.tagline, 80), wa, q.h]);
     s.json({ ok: true });
@@ -206,7 +211,7 @@ function createApp(db, env = {}) {
     return { id: t.id, no: t.no, url, qr: await QRCode.toDataURL(url, { margin: 4, width: 600, errorCorrectionLevel: 'M' }) };
   }));
   app.get('/api/tables', owner, async (q, s) => s.json(await tables(q)));
-  app.put('/api/tables', owner, async (q, s) => {
+  app.put('/api/tables', owner, noDemo, async (q, s) => {
     const n = int(q.body.count, 1, 200, 'टेबल की गिनती 1 से 200 के बीच रखिए');
     await db.tx(async t => {
       /* पुराने टेबल का token नहीं बदलता, ताकि छपे हुए QR चलते रहें */
@@ -215,19 +220,19 @@ function createApp(db, env = {}) {
     });
     s.json(await tables(q));
   });
-  app.post('/api/tables/:id/new-qr', owner, async (q, s) => {
+  app.post('/api/tables/:id/new-qr', owner, noDemo, async (q, s) => {
     found(await one('UPDATE dining_tables SET token=$1 WHERE id=$2 AND hotel_id=$3 RETURNING id', [crypto.randomBytes(9).toString('base64url'), idOf(q.params.id), q.h]));
     s.json(await tables(q));
   });
 
   /* ---------- रसोइया ---------- */
   app.get('/api/chefs', owner, async (q, s) => s.json(await all("SELECT id,name,phone FROM users WHERE hotel_id=$1 AND role='chef' ORDER BY id", [q.h])));
-  app.post('/api/chefs', owner, async (q, s) => {
+  app.post('/api/chefs', owner, noDemo, async (q, s) => {
     const { n } = await one("SELECT count(*)::int AS n FROM users WHERE hotel_id=$1 AND role='chef'", [q.h]);
     if (n >= 10) throw fail(400, 'ज़्यादा से ज़्यादा 10 रसोइया लॉगिन बन सकते हैं');
     s.json(await one("INSERT INTO users(hotel_id,role,name,phone,pass) VALUES($1,'chef',$2,$3,$4) RETURNING id,name,phone", [q.h, text(q.body.name, 60, 'नाम'), phoneOf(q.body.phone), await hashPass(passOf(q.body.password))]).catch(dupPhone));
   });
-  app.delete('/api/chefs/:id', owner, async (q, s) => { found(await one("DELETE FROM users WHERE id=$1 AND hotel_id=$2 AND role='chef' RETURNING id", [idOf(q.params.id), q.h])); s.json({ ok: true }); });
+  app.delete('/api/chefs/:id', owner, noDemo, async (q, s) => { found(await one("DELETE FROM users WHERE id=$1 AND hotel_id=$2 AND role='chef' RETURNING id", [idOf(q.params.id), q.h])); s.json({ ok: true }); });
 
   /* ---------- मेहमान: सिर्फ मेन्यू और ऑर्डर ---------- */
   const tableOf = async tok => {
@@ -300,7 +305,7 @@ function createApp(db, env = {}) {
       history: await all("SELECT id,method,ref,amount,status,created_at FROM payments WHERE hotel_id=$1 AND status<>'created' ORDER BY id DESC LIMIT 24", [q.h])
     });
   });
-  app.post('/api/recharge/upi', owner, async (q, s) => {
+  app.post('/api/recharge/upi', owner, noDemo, async (q, s) => {
     if (!env.UPI_ID) throw fail(404, 'UPI रिचार्ज अभी चालू नहीं है');
     limit('utr' + q.h, 10, 3600e3);
     const utr = digits(q.body.utr);
@@ -313,7 +318,7 @@ function createApp(db, env = {}) {
     if (!r.ok) { console.error('razorpay', p, r.status, await r.text()); throw fail(502, 'पेमेंट सेवा से जवाब नहीं मिला। थोड़ी देर बाद कोशिश कीजिए।'); }
     return r.json();
   };
-  app.post('/api/recharge/razorpay', owner, async (q, s) => {
+  app.post('/api/recharge/razorpay', owner, noDemo, async (q, s) => {
     if (!RZP) throw fail(404, 'ऑनलाइन रिचार्ज अभी चालू नहीं है');
     limit('rz' + q.h, 20, 3600e3);
     const o = await rzp('/orders', { amount: PRICE * 100, currency: 'INR', receipt: 'h' + q.h + '-' + Date.now() });
@@ -336,7 +341,7 @@ function createApp(db, env = {}) {
   app.get('/api/admin', admin, async (q, s) => s.json({
     price: PRICE,
     pending: await all("SELECT p.id,p.ref,p.amount,p.created_at,h.name AS hotel FROM payments p JOIN hotels h ON h.id=p.hotel_id WHERE p.status='pending' ORDER BY p.id"),
-    hotels: await all("SELECT h.id,h.name,h.active_until,coalesce(h.active_until>now(),false) AS active,u.name AS owner,u.phone,(SELECT count(*)::int FROM orders o WHERE o.hotel_id=h.id AND o.created_at>now()-interval '30 days') AS orders FROM hotels h JOIN users u ON u.hotel_id=h.id AND u.role='owner' ORDER BY h.id DESC"),
+    hotels: await all("SELECT h.id,h.name,h.active_until,coalesce(h.active_until>now(),false) AS active,u.name AS owner,u.phone,(SELECT count(*)::int FROM orders o WHERE o.hotel_id=h.id AND o.created_at>now()-interval '30 days') AS orders FROM hotels h JOIN users u ON u.hotel_id=h.id AND u.role='owner' WHERE NOT h.demo ORDER BY h.id DESC"),
     income: (await one("SELECT coalesce(sum(amount),0)::int AS n FROM payments WHERE status='paid' AND method<>'free' AND paid_at>=date_trunc('month',now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'")).n
   }));
   app.post('/api/admin/payments/:id', admin, async (q, s) => {
@@ -360,12 +365,38 @@ function createApp(db, env = {}) {
     s.json({ password: pw });
   });
 
+  /* ---------- डेमो: होटल वालों को दिखाने के लिए ---------- */
+  const demo = async () => {
+    const h = await one('SELECT id FROM hotels WHERE demo LIMIT 1');
+    if (!h) throw fail(404, 'डेमो अभी चालू नहीं है');
+    await db.query("DELETE FROM orders WHERE hotel_id=$1 AND created_at<now()-interval '3 hours'", [h.id]);
+    if ((await one('SELECT count(*)::int AS n FROM items WHERE hotel_id=$1 AND available', [h.id])).n < 4) await seedMenu(db, h.id);
+    return h.id;
+  };
+  app.get('/demo', async (q, s) => {
+    const t = found(await one('SELECT token FROM dining_tables WHERE hotel_id=$1 ORDER BY no LIMIT 1', [await demo()]));
+    s.redirect('/t/' + t.token);
+  });
+  app.post('/api/demo-login', async (q, s) => {
+    limit('dl' + q.ip, 30, 3600e3);
+    const role = q.body.as === 'chef' ? 'chef' : 'owner';
+    const u = found(await one('SELECT id FROM users WHERE hotel_id=$1 AND role=$2 ORDER BY id LIMIT 1', [await demo(), role]));
+    await login(q, s, u.id);
+    s.json({ role });
+  });
+
   /* ---------- पेज ---------- */
   const view = f => { const h = fs.readFileSync(path.join(__dirname, 'views', f), 'utf8').replaceAll('{{APP}}', APP.replace(/[&<>"]/g, '')).replaceAll('{{PRICE}}', PRICE); return (q, s) => s.type('html').set('Cache-Control', 'no-cache').send(h); };
   app.get('/', view('home.html')); app.get('/login', view('login.html')); app.get('/signup', view('login.html'));
   app.get('/app', view('app.html')); app.get('/admin', view('admin.html')); app.get('/t/:token', view('order.html'));
   app.get('/healthz', async (q, s) => { await db.query('SELECT 1'); s.send('ok'); });
-  app.get('/manifest.webmanifest', (q, s) => s.type('application/manifest+json').send(JSON.stringify({ name: APP, short_name: APP, lang: 'hi', start_url: '/app', display: 'standalone', background_color: '#a3124f', theme_color: '#a3124f', icons: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] })));
+  app.get('/manifest.webmanifest', (q, s) => s.type('application/manifest+json').send(JSON.stringify({
+    id: '/app', name: APP + ': किचन और मेन्यू', short_name: APP, description: 'होटल के QR ऑर्डर, किचन और मेन्यू', lang: 'hi', dir: 'ltr', start_url: '/app', scope: '/', display: 'standalone', orientation: 'portrait',
+    background_color: '#a3124f', theme_color: '#a3124f', categories: ['food', 'business'],
+    icons: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
+    shortcuts: [{ name: 'ऑर्डर', url: '/app#orders' }, { name: 'मेन्यू', url: '/app#menu' }, { name: 'टेबल QR', url: '/app#qr' }]
+  })));
+  app.get('/sw.js', (q, s) => s.type('text/javascript').set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }).sendFile(path.join(__dirname, 'public', 'sw.js')));
   app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
   app.use((q, s) => s.status(404).json({ error: 'पेज नहीं मिला' }));
   app.use((e, q, s, next) => {
@@ -377,8 +408,35 @@ function createApp(db, env = {}) {
   return app;
 }
 
+const DEMO_MENU = [
+  ['नाश्ता', 'समोसा (2 पीस)', 30, true], ['नाश्ता', 'कचौड़ी सब्ज़ी', 50, true], ['नाश्ता', 'पोहा', 40, true], ['नाश्ता', 'मसाला चाय', 15, true],
+  ['थाली', 'स्पेशल वेज थाली', 180, true], ['थाली', 'मिनी थाली', 120, true], ['थाली', 'चिकन थाली', 240, false],
+  ['मेन कोर्स', 'पनीर बटर मसाला', 220, true], ['मेन कोर्स', 'दाल तड़का', 140, true], ['मेन कोर्स', 'मिक्स वेज', 160, true], ['मेन कोर्स', 'बटर चिकन', 280, false],
+  ['रोटी और चावल', 'तंदूरी रोटी', 12, true], ['रोटी और चावल', 'बटर नान', 40, true], ['रोटी और चावल', 'जीरा राइस', 110, true],
+  ['मीठा और ड्रिंक', 'गुलाब जामुन (2 पीस)', 50, true], ['मीठा और ड्रिंक', 'मीठी लस्सी', 60, true], ['मीठा और ड्रिंक', 'कोल्ड ड्रिंक', 40, true]
+];
+async function seedMenu(db, hotelId) {
+  await db.query('DELETE FROM items WHERE hotel_id=$1', [hotelId]);
+  for (const [c, n, p, v] of DEMO_MENU) await db.query('INSERT INTO items(hotel_id,category,name,price,veg) VALUES($1,$2,$3,$4,$5)', [hotelId, c, n, p, v]);
+}
+/* बिक्री के समय दिखाने वाला डेमो होटल: हमेशा चालू, हर बार नए पासवर्ड के साथ */
+async function seedDemo(db) {
+  const pass = await hashPass(crypto.randomBytes(18).toString('base64url'));
+  let h = (await db.query('SELECT id FROM hotels WHERE demo LIMIT 1')).rows[0];
+  if (!h) {
+    h = (await db.query("INSERT INTO hotels(name,tagline,demo,active_until) VALUES('शुभ भोजनालय (डेमो)','शुद्ध देसी स्वाद, वाराणसी',true,now()+interval '100 years') RETURNING id")).rows[0];
+    await seedMenu(db, h.id);
+    for (let i = 1; i <= 6; i++) await db.query('INSERT INTO dining_tables(hotel_id,no,token) VALUES($1,$2,$3)', [h.id, i, crypto.randomBytes(9).toString('base64url')]);
+  }
+  await db.query("UPDATE hotels SET active_until=now()+interval '100 years' WHERE id=$1", [h.id]);
+  for (const [role, name, phone] of [['owner', 'डेमो मालिक', '6000000000'], ['chef', 'डेमो रसोइया', '6000000001']]) {
+    const r = await db.query("UPDATE users SET pass=$1 WHERE hotel_id=$2 AND role=$3 RETURNING id", [pass, h.id, role]);
+    if (!r.rows.length) await db.query('INSERT INTO users(hotel_id,role,name,phone,pass) VALUES($1,$2,$3,$4,$5) ON CONFLICT(phone) DO NOTHING', [h.id, role, name, phone, pass]);
+  }
+}
 async function setup(db, env = {}) {
   await db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  if (env.DEMO !== '0') await seedDemo(db);
   if (env.ADMIN_PHONE && env.ADMIN_PASSWORD) {
     const phone = phoneOf(env.ADMIN_PHONE);
     const r = await db.query("INSERT INTO users(role,name,phone,pass) VALUES('admin','एडमिन',$1,$2) ON CONFLICT(phone) DO UPDATE SET pass=excluded.pass WHERE users.role='admin' RETURNING id", [phone, await hashPass(passOf(env.ADMIN_PASSWORD))]);
