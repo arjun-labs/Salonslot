@@ -8,9 +8,9 @@
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:14px;padding:4px;margin:14px 0 4px}.seg a{text-align:center;padding:10px;border-radius:11px;font-weight:600;text-decoration:none;color:var(--mute)}.seg a[aria-current]{background:#fff;color:var(--rani);box-shadow:var(--sh)}
 .pw{position:relative}.pw button{position:absolute;right:6px;bottom:4px;min-height:40px;border:0;background:none;color:var(--mute);font-size:14px}
 .back{display:block;text-align:center;color:#fff;opacity:.85;padding-bottom:30px}</style></head><body>
-<div class="top"><div class="logo"></div><h2>{{APP}}</h2></div><img class="art" src="/thali.svg" alt="">
+<div class="top"><div style="text-align:right;margin:-10px 0 4px"><span data-lang-slot></span></div><div class="logo"></div><h2>{{APP}}</h2></div><img class="art" src="/thali.svg" alt="">
 <div class="in"><div class="box"><h1 id="title" style="font-size:28px"></h1><p class="small" id="sub"></p>
 <nav class="seg"><a href="/login" id="tLogin">लॉगिन</a><a href="/signup" id="tSign">नया होटल</a></nav>
 <form id="f"><div id="extra"><label>होटल का नाम<input id="hotel" maxlength="60" autocomplete="organization" placeholder="जैसे: शर्मा भोजनालय"></label><label>आपका नाम<input id="name" maxlength="60" autocomplete="name"></label></div>
 <label>मोबाइल नंबर<input id="phone" type="tel" inputmode="numeric" required autocomplete="username" placeholder="10 अंक"></label><label class="pw">पासवर्ड<input id="password" type="password" required minlength="6"><button type="button" id="eye">दिखाएँ</button></label><button class="main full" id="go" style="margin-top:22px;min-height:54px;font-size:17px"></button></form>
-<p class="small" style="margin-top:14px;text-align:center" id="help"></p></div><a class="back" href="/">← {{APP}} के बारे में</a></div><script src="/common.js"></script><script src="/login.js"></script></body></html>
+<p class="small" style="margin-top:14px;text-align:center" id="help"></p></div><a class="back" href="/">← {{APP}} के बारे में</a></div><script src="/i18n.js"></script><script src="/common.js"></script><script src="/login.js"></script></body></html>

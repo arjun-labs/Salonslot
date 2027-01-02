@@ -19,7 +19,7 @@
   async function load() {
     D = await api('GET', '/t/' + encodeURIComponent(tok)); by = Object.fromEntries(D.items.map(i => [i.id, i]));
     for (const i in cart) if (!by[i]?.available || !D.active) delete cart[i];
-    $('hotel').textContent = document.title = D.hotel; $('tag').textContent = D.tagline; $('tbl').textContent = 'टेबल ' + D.table; $('tbl').hidden = false; $('closed').hidden = D.active; $('tools').hidden = !D.items.length; draw();
+    $('hotel').textContent = D.hotel; document.title = t(D.hotel); $('tag').textContent = D.tagline; $('tbl').textContent = 'टेबल ' + D.table; $('tbl').hidden = false; $('closed').hidden = D.active; $('tools').hidden = !D.items.length; draw();
   }
   const poll = async () => { if (document.hidden) return; let ch = false; for (const o of mine) if (!['served', 'cancelled'].includes(o.status) || !o.lines) try { const r = await api('GET', `/t/${tok}/order/${o.key}`); if (r.status !== o.status || !o.lines) { Object.assign(o, r); ch = true; } } catch (e) {} if (ch) { put(M, mine); drawMine(); } };
   document.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.p) { cart[d.p] = Math.min(50, (cart[d.p] || 0) + 1); navigator.vibrate?.(15); } else if (d.m) { if (--cart[d.m] < 1) delete cart[d.m]; } else if ('c' in d) cat = d.c; else return; if (d.p || d.m) key = newKey(); put(K, cart); draw(); if (!count()) $('cart').close(); });

@@ -65,6 +65,7 @@ dialog[open]{animation:up .25s cubic-bezier(.2,.8,.2,1)}dialog::before{content:"
 .tabs [aria-pressed=true]{color:var(--rani)}.tabs [aria-pressed=true] svg{background:#b0134f1a}
 .tabs .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:99px;font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
 
+.lang{display:inline-flex;gap:2px;padding:3px;min-height:38px;border-radius:99px;background:#ffffff26;border:1px solid #ffffff50;color:#fff;font-size:13.5px;flex:none}.lang span{padding:3px 9px;border-radius:99px;opacity:.8}.lang .on{background:#fff;color:var(--rani);opacity:1}
 .splash{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:radial-gradient(120% 90% at 50% 0,#d8336f,var(--rani) 50%,var(--rani2));color:#fff}
 .loader{width:42px;height:42px;border:4px solid #ffffff40;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 .skel{background:linear-gradient(90deg,#efe4e9 25%,#f8f1f4 50%,#efe4e9 75%);background-size:200% 100%;animation:sh 1.2s infinite;border-radius:18px;height:108px;margin-top:10px}@keyframes sh{to{background-position:-200% 0}}

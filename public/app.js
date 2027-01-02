@@ -4,7 +4,7 @@
   const NEXT = { new: ['cooking', 'बनाना शुरू करें'], cooking: ['ready', 'तैयार हो गया'], ready: ['served', 'परोस दिया'] }, ST = { new: 'नया ऑर्डर', cooking: 'बन रहा है', ready: 'तैयार है', served: 'परोस दिया', cancelled: 'रद्द' };
   const owner = () => me.role === 'owner';
   const ask = (t, yes, fn) => { $('askT').textContent = t; $('askY').textContent = yes; $('askY').onclick = () => run($('askY'), async () => { await fn(); $('askD').close(); }); $('askD').showModal(); };
-  const chefLink = o => 'https://wa.me/' + (me.hotel.chef_wa ? '91' + me.hotel.chef_wa : '') + '?text=' + encodeURIComponent([`*टेबल ${o.table_no}* (ऑर्डर ${o.no})`, '', ...o.lines.map(l => `${l.name} × ${l.qty}`), ...(o.note ? ['', 'नोट: ' + o.note] : [])].join('\n'));
+  const chefLink = o => 'https://wa.me/' + (me.hotel.chef_wa ? '91' + me.hotel.chef_wa : '') + '?text=' + encodeURIComponent([LANG === 'en' ? `*Table ${o.table_no}* (Order ${o.no})` : `*टेबल ${o.table_no}* (ऑर्डर ${o.no})`, '', ...o.lines.map(l => `${l.name} × ${l.qty}`), ...(o.note ? ['', t('नोट:') + ' ' + o.note] : [])].join('\n'));
   const demoStop = () => me.hotel?.demo && (toast('डेमो में यह बंद है। अपना होटल जोड़कर आज़माइए।'), true);
 
   /* ऑर्डर */
@@ -53,7 +53,7 @@
   const drawTables = () => { if (!$('count').value) $('count').value = tables.length || ''; $('printAll').disabled = !tables.length;
     $('cards').innerHTML = tables.map(t => `<div class="card qr"><span class="n">टेबल ${t.no}</span><img src="${t.qr}" alt="टेबल ${t.no} का QR"><div class="acts"><button data-print="${t.id}">${ic('print')}प्रिंट</button><a class="btn" download="table-${t.no}-QR.png" href="${t.qr}">${ic('down')}सेव</a><a class="btn" target="_blank" rel="noopener" href="${esc(t.url)}">${ic('eye')}देखें</a><button data-newqr="${t.id}">नया QR</button></div></div>`).join('') ||
       '<div class="empty"><h3>अभी कोई QR नहीं बना</h3><p>ऊपर टेबल की गिनती लिखकर "QR बनाएँ" दबाइए।</p></div>'; };
-  const print = async l => { $('paper').innerHTML = l.map(t => `<div class="pc"><h1>${esc(me.hotel.name)}</h1><p>स्कैन करें और ऑर्डर दें</p><img class="q" src="${t.qr}" alt=""><b class="big">टेबल ${t.no}</b><img class="art" src="/thali.svg" alt=""></div>`).join(''); await Promise.all([...$('paper').querySelectorAll('img')].map(i => i.decode().catch(() => {}))); window.print(); };
+  const print = async l => { $('paper').innerHTML = l.map(t => `<div class="pc" data-noi18n><h1>${esc(me.hotel.name)}</h1><p>स्कैन करें और ऑर्डर दें<br>Scan to order</p><img class="q" src="${t.qr}" alt=""><b class="big">टेबल ${t.no} · Table ${t.no}</b><img class="art" src="/thali.svg" alt=""></div>`).join(''); await Promise.all([...$('paper').querySelectorAll('img')].map(i => i.decode().catch(() => {}))); window.print(); };
   $('tform').onsubmit = e => { e.preventDefault(); if (demoStop()) return; const n = +$('count').value, go = async () => { tables = await api('PUT', '/tables', { count: n }); drawTables(); toast(n + ' टेबल के QR तैयार हैं'); }; n < tables.length ? ask(`टेबल ${n + 1} से ${tables.length} के QR बंद हो जाएँगे। आगे बढ़ें?`, 'हाँ', go) : run(e.submitter, go); };
   $('printAll').onclick = () => print(tables);
 
@@ -103,7 +103,7 @@
   });
   const loadMe = async () => { me = await api('GET', '/me'); if (me.role === 'admin') { location.href = '/admin'; return new Promise(() => {}); }
     const h = me.hotel; $('hotelName').textContent = h.name; $('hotelSub').textContent = h.demo ? 'डेमो होटल · ' + (owner() ? 'मालिक' : 'रसोइया') : owner() ? (h.active ? `${day(h.active_until)} तक चालू` : 'रिचार्ज बाकी है') : 'रसोई: ' + me.name;
-    $('expired').hidden = !owner() || h.active; $('tabs').hidden = !owner(); $('chefOut').hidden = owner(); $('demoBar').hidden = !h.demo; $('meName').textContent = me.name; $('meAv').textContent = me.name.slice(0, 1); };
+    $('expired').hidden = !owner() || h.active; $('tabs').hidden = !owner(); $('chefOut').hidden = owner(); $('demoBar').hidden = !h.demo; $('meName').textContent = me.name; $('meAv').textContent = t(me.name).slice(0, 1); };
   addEventListener('hashchange', () => { const h = location.hash.slice(1); if (me && owner() && LOAD[h] && h !== tab) show(h); });
   loadMe().then(() => { $('boot').hidden = true; const h = location.hash.slice(1); show(owner() && LOAD[h] ? h : 'orders'); setInterval(() => { if (tab === 'orders' || !owner()) loadOrders(); else api('GET', '/orders').then(d => drawOrders(d)).catch(() => {}); }, 4000); }).catch(e => { if (e.status !== 401) { $('boot').hidden = true; toast(e.message); } });
 }
